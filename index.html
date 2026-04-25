@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>洛克攻略站</title>
+  <style>
+    :root{
+      --bg:#f6f8fc;--card:#fff;--line:#e7edf5;--text:#1f2d3d;--sub:#6b7a90;--brand:#2f7cf6;
+      --fire:#f57c31;--water:#4a90d9;--grass:#7bc142;--electric:#f5c542;--ice:#7ec8e3;--dragon:#7b68ee;
+      --fighting:#d94848;--poison:#a855f7;--ghost:#6b5b95;--normal:#a8a878;--dark:#4a4458;--earth:#c4a882;
+      --flying:#a98ff3;--bug:#92bc2c;--mech:#7b8794;--light:#f9e0b7;--shadow:#2d2d2d;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+    .topbar{position:sticky;top:0;z-index:20;background:linear-gradient(120deg,#2f7cf6,#4aa6ff);padding:12px 14px;display:flex;gap:8px;align-items:center}
+    .title{color:#fff;font-weight:700;font-size:18px;white-space:nowrap}
+    .search{flex:1;border:none;border-radius:999px;padding:9px 12px;font-size:13px;outline:none}
+    .wrap{max-width:1150px;margin:14px auto;padding:0 14px}
+    .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .chip{border:none;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;background:#eef3fb;color:#355}
+    .chip.on{background:var(--brand);color:#fff}
+    .meta{font-size:12px;color:var(--sub);margin-top:8px}
+    .grid{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
+    .name{font-size:16px;font-weight:700;margin:0 0 6px}
+    .tags{display:flex;gap:6px;flex-wrap:wrap}
+    .tag{font-size:11px;color:#fff;padding:2px 8px;border-radius:999px}
+    .stats{margin-top:8px;color:var(--sub);font-size:12px}
+    .drawer{position:fixed;inset:0;display:none;background:rgba(0,0,0,.38);z-index:30}
+    .drawer.show{display:block}
+    .sheet{position:absolute;right:0;top:0;height:100%;width:min(520px,96vw);background:#fff;padding:14px;overflow:auto}
+    .close{float:right;border:none;background:#eef3fb;border-radius:8px;padding:4px 8px;cursor:pointer}
+    .k{color:var(--sub);font-size:12px}
+    .v{font-size:13px}
+    .list{display:flex;gap:6px;flex-wrap:wrap}
+    .pill{background:#eef3ff;color:#2f5ed3;border-radius:999px;padding:4px 10px;font-size:12px}
+    .pill.skill{cursor:pointer}
+    .pill.skill:hover{filter:brightness(.95)}
+    .empty{padding:40px 10px;text-align:center;color:var(--sub)}
+    .err{margin-top:8px;color:#b42318;font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title">洛克攻略站</div>
+    <input id="search" class="search" placeholder="搜索精灵名称..." />
+  </div>
+
+  <div class="wrap">
+    <div class="panel">
+      <div id="filters" class="row"></div>
+      <div id="meta" class="meta">加载中...</div>
+      <div id="err" class="err"></div>
+    </div>
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <div id="drawer" class="drawer">
+    <div class="sheet">
+      <button class="close" id="closeBtn">关闭</button>
+      <h2 id="dName"></h2>
+      <div id="dTags" class="list"></div>
+      <p class="v" id="dDesc"></p>
+      <h3>种族值</h3>
+      <p class="v" id="dStats"></p>
+      <h3>进化阶段</h3>
+      <p class="v" id="dEvolve"></p>
+      <h3>技能</h3>
+      <div id="dSkills" class="list"></div>
+      <h3>链接</h3>
+      <p><a id="dWiki" target="_blank" rel="noopener">查看 WIKI 词条</a></p>
+    </div>
+  </div>
+  <div id="skillDrawer" class="drawer">
+    <div class="sheet">
+      <button class="close" id="closeSkillBtn">关闭</button>
+      <h2 id="skName">技能详情</h2>
+      <p class="v"><span class="k">属性：</span><span id="skAttr">-</span></p>
+      <p class="v"><span class="k">类别：</span><span id="skCat">-</span></p>
+      <p class="v"><span class="k">耗能：</span><span id="skCost">-</span></p>
+      <p class="v"><span class="k">威力：</span><span id="skPower">-</span></p>
+      <h3>效果</h3>
+      <p class="v" id="skEffect">暂无</p>
+      <h3>描述</h3>
+      <p class="v" id="skDesc">暂无</p>
+    </div>
+  </div>
+
+  <script>
+  const TYPES={
+    fire:{name:'火',color:'#f57c31'},water:{name:'水',color:'#4a90d9'},grass:{name:'草',color:'#7bc142'},electric:{name:'电',color:'#f5c542'},
+    ice:{name:'冰',color:'#7ec8e3'},dragon:{name:'龙',color:'#7b68ee'},fighting:{name:'武',color:'#d94848'},poison:{name:'毒',color:'#a855f7'},
+    ghost:{name:'幽',color:'#6b5b95'},normal:{name:'普',color:'#a8a878'},dark:{name:'暗',color:'#4a4458'},earth:{name:'地',color:'#c4a882'},
+    flying:{name:'翼',color:'#a98ff3'},bug:{name:'虫',color:'#92bc2c'},mech:{name:'机',color:'#7b8794'},light:{name:'光',color:'#f9e0b7'},
+    shadow:{name:'幻',color:'#2d2d2d'}
+  };
+  const TYPE_KEYS=['all',...Object.keys(TYPES)];
+  const state={all:[],type:'all',search:'',skillMap:{}};
+
+  function esc(s){return String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+  function typesOf(s){const t=Array.isArray(s.type)?s.type:(s.type?[s.type]:[]); return t.length?t:['normal'];}
+
+  function renderFilters(){
+    const wrap=document.getElementById('filters');
+    wrap.innerHTML=TYPE_KEYS.map(k=>{
+      const label=k==='all'?'全部':(TYPES[k]?.name||k);
+      const on=state.type===k?' on':'';
+      return `<button class="chip${on}" data-k="${k}">${label}</button>`;
+    }).join('');
+    wrap.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{state.type=b.dataset.k; renderGrid(); renderFilters();});
+  }
+
+  function renderGrid(){
+    const q=state.search.trim();
+    let list=state.all.filter(s=>state.type==='all'||typesOf(s).includes(state.type));
+    if(q) list=list.filter(s=>String(s.name||'').includes(q));
+    const grid=document.getElementById('grid');
+    document.getElementById('meta').textContent=`共 ${list.length} / ${state.all.length} 条`;
+    if(!list.length){grid.innerHTML='<div class="empty">没有符合条件的精灵</div>'; return;}
+    grid.innerHTML=list.map(s=>{
+      const tags=typesOf(s).map(t=>`<span class="tag" style="background:${TYPES[t]?.color||'#888'}">${TYPES[t]?.name||t}</span>`).join('');
+      return `<article class="card" data-id="${esc(s.id)}">
+        <p class="name">${esc(s.name)} ${s.emoji||'✨'}</p>
+        <div class="tags">${tags}</div>
+        <div class="stats">HP ${s.hp||0} | 攻 ${s.atk||0} | 防 ${s.def||0} | 速 ${s.spd||0}</div>
+      </article>`;
+    }).join('');
+    grid.querySelectorAll('.card').forEach(c=>c.onclick=()=>openDetail(c.dataset.id));
+  }
+
+  function openDetail(id){
+    const s=state.all.find(x=>String(x.id)===String(id));
+    if(!s) return alert('未找到该精灵数据');
+    const tags=typesOf(s).map(t=>`<span class="pill">${TYPES[t]?.name||t}</span>`).join('');
+    document.getElementById('dName').innerHTML=`${esc(s.name)} ${s.emoji||'✨'}`;
+    document.getElementById('dTags').innerHTML=tags;
+    document.getElementById('dDesc').textContent=s.desc||'暂无描述';
+    document.getElementById('dStats').textContent=`生命 ${s.hp||0} / 攻击 ${s.atk||0} / 防御 ${s.def||0} / 速度 ${s.spd||0}`;
+    document.getElementById('dEvolve').textContent=s.evolve||'暂无';
+    const skills=Array.isArray(s.skills)?s.skills:[];
+    document.getElementById('dSkills').innerHTML=skills.length?skills.map(k=>`<button class="pill skill" data-skill="${esc(k)}">${esc(k)}</button>`).join(''):'<span class="k">暂无技能数据</span>';
+    document.querySelectorAll('#dSkills .skill').forEach(btn=>{
+      btn.onclick=()=>openSkillDetail(btn.dataset.skill||btn.textContent||'');
+    });
+    const a=document.getElementById('dWiki');
+    a.href=s.wiki||'#'; a.textContent=s.wiki?'打开 WIKI 页面':'无 WIKI 链接';
+    document.getElementById('drawer').classList.add('show');
+  }
+  function openSkillDetail(name){
+    const info=state.skillMap[name]||{技能名称:name};
+    document.getElementById('skName').textContent=info['技能名称']||name||'技能详情';
+    document.getElementById('skAttr').textContent=info['属性']||'未知';
+    document.getElementById('skCat').textContent=info['技能类别']||'未知';
+    document.getElementById('skCost').textContent=info['耗能']||'未知';
+    document.getElementById('skPower').textContent=info['威力']||'未知';
+    document.getElementById('skEffect').textContent=info['效果']||'暂无';
+    document.getElementById('skDesc').textContent=info['描述']||'暂无';
+    document.getElementById('skillDrawer').classList.add('show');
+  }
+
+  function closeDetail(){document.getElementById('drawer').classList.remove('show');}
+  function closeSkillDetail(){document.getElementById('skillDrawer').classList.remove('show');}
+  document.getElementById('closeBtn').onclick=closeDetail;
+  document.getElementById('drawer').onclick=e=>{if(e.target.id==='drawer') closeDetail();};
+  document.getElementById('closeSkillBtn').onclick=closeSkillDetail;
+  document.getElementById('skillDrawer').onclick=e=>{if(e.target.id==='skillDrawer') closeSkillDetail();};
+  document.getElementById('search').addEventListener('input',e=>{state.search=e.target.value; renderGrid();});
+
+  const fallback=[{id:1,name:'示例精灵',type:['fire'],emoji:'🔥',skills:['火苗'],desc:'示例数据',hp:100,atk:80,def:70,spd:90,evolve:'Ⅰ阶'}];
+  Promise.all([
+    fetch('./spirits-import.json').then(r=>{if(!r.ok) throw new Error('HTTP '+r.status); return r.json();}),
+    fetch('./skill-details.json').then(r=>{if(!r.ok) return {}; return r.json();}).catch(()=>({}))
+  ])
+    .then(([data,skillMap])=>{state.all=Array.isArray(data)?data:fallback; state.skillMap=skillMap&&typeof skillMap==='object'?skillMap:{}; renderFilters(); renderGrid();})
+    .catch(err=>{state.all=fallback; renderFilters(); renderGrid(); document.getElementById('err').textContent='读取 spirits-import.json 失败：'+err.message+'（已使用示例数据）';});
+  </script>
+</body>
+</html>
